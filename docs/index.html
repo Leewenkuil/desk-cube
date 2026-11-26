@@ -2036,7 +2036,7 @@ img { max-width: 100%; }
       }
       if (lesson.pos === flat.length) {
         const s = steps()[lesson.step];
-        if (lesson.ex.isCase) setLessonStatus('That\'s the whole case. Now do the same moves on your own cube.', true);
+        if (lesson.ex.isCase) setLessonStatus('Done: those pieces are in place for this step. The rest of the cube stays mixed until later steps. Now do the same moves on your own cube.', true);
         else setLessonStatus(s.done || 'Those are all the moves for this example.', !!s.done);
         if (s.done && !lesson.ex.isCase) playChime('step');
         if (s.done && !lesson.ex.isCase && s.done.startsWith('Solved!')) showTipNote();
@@ -2559,10 +2559,14 @@ img { max-width: 100%; }
   const handsOn = () => lessonHands.on && cube.n === 3;
   const handsStep = i => (handsOn() && HANDS[i]) || null;
   const invertMove = m => m.endsWith("'") ? m.slice(0, -1) : m.endsWith('2') ? m : m + "'";
-  function makeCase(c, fr) {
+  // A case on a scrambled cube: earlier steps done, the rest mixed up, and only this case's pieces
+  // out of place for this step. So the moves finish the step, not the whole cube.
+  function makeCase(c, fr, stage) {
     const mv = l => ({ label: l, ...decode(l, fr) }), list = c.alg.split(' ');
     const moves = list.map(mv);
-    const setup = (c.pre ? c.pre.split(' ').map(mv) : []).concat(list.slice().reverse().map(invertMove).map(mv));
+    let mixed = [];
+    if (stage !== undefined && stage < 6) for (let tries = 0; tries < 12; tries++) { const d = dealStage(readState(), stage + 1); if (d) { mixed = d.setup; break; } }
+    const setup = mixed.concat(c.pre ? c.pre.split(' ').map(mv) : []).concat(list.slice().reverse().map(invertMove).map(mv));
     return { setup, isCase: true, parts: [{ frame: null, moves }], flat: moves.map(m => ({ ...m, part: 0 })) };
   }
 
@@ -3041,7 +3045,7 @@ img { max-width: 100%; }
 
   function makeExample(s, fr) {
     const hs = handsStep(steps().indexOf(s));
-    if (hs && hs.cases) return makeCase(hs.cases[lesson.caseIdx] || hs.cases[0], fr);
+    if (hs && hs.cases) return makeCase(hs.cases[lesson.caseIdx] || hs.cases[0], fr, s.stage);
     const demoMoves = () => s.demo.split(' ').map(l => ({ label: l, ...decode(l, fr) }));
     const finish = (setup, parts) => ({ setup, parts, flat: parts.flatMap((p, pi) => p.moves.map(m => ({ ...m, part: pi }))) });
     if (s.gen) {
