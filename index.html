@@ -458,6 +458,14 @@
   .lesson-parts { display: flex; flex-direction: column; gap: 12px; }
   .part-cap { font-size: 0.88rem; font-weight: 600; line-height: 1.35; }
   .lesson-empty { margin: 0; color: var(--muted); font-size: 0.88rem; }
+  /* "Cube in my hands": each step's cases, each with a Show me button that plays it on the screen cube. */
+  .lesson-hands { width: 100%; }
+  .lesson-hands button { padding: 6px 8px; }
+  .case { padding: 10px; border: 1px solid var(--line); border-radius: 10px; gap: 6px; }
+  .case.on { border-color: var(--accent); }
+  .case-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .case-show { flex: none; padding: 4px 10px; font-size: 0.8rem; }
+  .move-guide { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; }
   .lesson-body .lesson-note { color: var(--muted); font-size: 0.88rem; }
   .hint-box .alg span { background: var(--surface); }
   .hint-box .actions button { padding: 8px 4px; font-size: 0.85rem; }
@@ -1109,11 +1117,15 @@
         <span class="label" id="lessonCount">Step 1 of 10</span>
         <select id="lessonJump" aria-label="Jump to a step"></select>
       </div>
+      <div class="mode-switch lesson-hands three-only" role="radiogroup" aria-label="Which cube you're solving">
+        <button role="radio" id="lhScreen" aria-checked="true">Cube on screen</button>
+        <button role="radio" id="lhHands" aria-checked="false">Cube in my hands</button>
+      </div>
       <div class="progress" id="lessonProgress"></div>
       <h3 class="lesson-title" id="lessonTitle"></h3>
       <div class="lesson-body" id="lessonBody"></div>
       <section id="lessonAlgWrap">
-        <h2>Worked example</h2>
+        <h2 id="lessonAlgTitle">Worked example</h2>
         <div class="lesson-parts" id="lessonAlg"></div>
       </section>
       <div class="actions" id="lessonActions">
@@ -1988,9 +2000,10 @@
       }
       if (lesson.pos === flat.length) {
         const s = steps()[lesson.step];
-        setLessonStatus(s.done || 'Those are all the moves for this example.', !!s.done);
-        if (s.done) playChime('step');
-        if (s.done && s.done.startsWith('Solved!')) showTipNote();
+        if (lesson.ex.isCase) setLessonStatus('That\'s the whole case. Now do the same moves on your own cube.', true);
+        else setLessonStatus(s.done || 'Those are all the moves for this example.', !!s.done);
+        if (s.done && !lesson.ex.isCase) playChime('step');
+        if (s.done && !lesson.ex.isCase && s.done.startsWith('Solved!')) showTipNote();
       }
       renderLesson();
     } else {
@@ -2437,6 +2450,86 @@
       ],
     },
   ];
+  // "Cube in my hands": the same steps for someone solving their own cube. Instead of a worked example from a random
+  // scramble, each step lists its cases: what it looks like, how to hold the cube, and the moves. Show me sets the screen
+  // cube up as that case (the moves undone from a solved cube, so they always finish it) and plays it.
+  const HANDS_NOTE = 'Find the case that looks like your cube, hold your cube the way it says, and do the moves. <b>Show me</b> plays that case on the screen cube first, so you can watch each turn. Use <b>Next move</b> to go one turn at a time.';
+  const MOVE_GUIDE = '<ul class="move-guide">'
+    + '<li><code class="mv">R</code> right face: the front of it goes up. <code class="mv">R\'</code>: down.</li>'
+    + '<li><code class="mv">L</code> left face: the front of it goes down. <code class="mv">L\'</code>: up.</li>'
+    + '<li><code class="mv">U</code> top face: the front of it goes left. <code class="mv">U\'</code>: right.</li>'
+    + '<li><code class="mv">D</code> bottom face: the front of it goes right. <code class="mv">D\'</code>: left.</li>'
+    + '<li><code class="mv">F</code> front face: clockwise, the top of it goes right. <code class="mv">F\'</code>: left.</li>'
+    + '<li><code class="mv">B</code> back face: the top of it goes left, seen from the front. <code class="mv">B\'</code>: right.</li>'
+    + '<li>A <code class="mv">2</code> means a half turn, either way round.</li>'
+    + '<li><code class="mv">y</code> turns the whole cube the way <code class="mv">U</code> goes: the front goes left. <code class="mv">y\'</code>: the front goes right.</li></ul>';
+  const HANDS = {
+    0: { body: [
+      'Hold your cube with one face towards you: that\'s the <b>front</b>. The moves name a face and turn it a quarter turn:',
+      MOVE_GUIDE,
+      'Keep holding the cube the same way all through a set of moves. Only turn the whole cube round when a step says so.',
+      'Press Play to watch four moves on the screen cube, then try the same four on yours.',
+    ] },
+    1: { cases: [
+      { name: 'White edge in the bottom layer, white facing down', grip: 'White on top. Turn D until the edge is under the center of its other color, then turn that face twice.', alg: 'D F2' },
+      { name: 'White edge in the middle layer, white facing the side', grip: 'White on top, the edge at the front right. One turn of the front face lifts it into place.', alg: "F'" },
+      { name: 'White edge in the middle layer, white facing you', grip: 'White on top, the edge at the front right. Send it to the bottom, line it up, then bring it up.', alg: "R' D' R F2" },
+      { name: 'White edge on top but flipped (white facing out)', grip: 'White on top, the flipped edge at the front.', alg: "F U' R U" },
+      { name: 'White edge on top in the wrong spot', grip: 'White on top. Send it to the bottom with a half turn, turn D to put it under its center, then bring it up.', alg: 'B2 D2 F2' },
+    ] },
+    2: { cases: [
+      { name: 'Corner under its spot, white facing right (1 repeat)', grip: 'White on top, the corner\'s spot at the top front right.', alg: "R' D' R D" },
+      { name: 'Corner under its spot, white facing down (3 repeats)', grip: 'White on top, the corner\'s spot at the top front right.', alg: "R' D' R D R' D' R D R' D' R D" },
+      { name: 'Corner under its spot, white facing you (5 repeats)', grip: 'White on top, the corner\'s spot at the top front right.', alg: "R' D' R D R' D' R D R' D' R D R' D' R D R' D' R D" },
+      { name: 'Corner in its spot, white facing right (2 repeats)', grip: 'White on top, the twisted corner at the top front right. Repeat until white is on top.', alg: "R' D' R D R' D' R D" },
+      { name: 'Corner in its spot, white facing you (4 repeats)', grip: 'White on top, the twisted corner at the top front right. Repeat until white is on top.', alg: "R' D' R D R' D' R D R' D' R D R' D' R D" },
+    ] },
+    3: { body: [
+      'The white layer is done. Turn your cube upside down so yellow is on top and the white layer is underneath.',
+      'Keep yellow on top for the rest of the solve. <code class="mv">U</code> now turns the yellow face.',
+    ] },
+    4: { cases: [
+      { name: 'Edge goes to the right', grip: 'Yellow on top. The edge at the top front, its front color matching the center below it, its top color matching the right center.', alg: "U R U' R' U' F' U F", pre: 'x2' },
+      { name: 'Edge goes to the left', grip: 'Yellow on top. The edge at the top front, its front color matching the center below it, its top color matching the left center.', alg: "U' L' U L U F U' F'", pre: 'x2' },
+      { name: 'Edge stuck in the middle layer, flipped', grip: 'Yellow on top, the stuck edge at the front right. The first set of moves pops it out, the second puts it back the right way round.', alg: "U R U' R' U' F' U F U2 U R U' R' U' F' U F", pre: 'x2' },
+    ] },
+    5: { body: [
+      '<b>Goal:</b> a yellow plus sign on top. Ignore the corners and the side colors for now.',
+      'Look at the yellow stickers on the top edges and pick the case below.',
+      'The lowercase <code class="mv">f</code> means turn the <b>front two layers</b> together: the front face and the middle slice behind it, grabbed as one, the same way as <code class="mv">F</code>.',
+    ], cases: [
+      { name: 'A line', grip: 'Yellow on top, the line going left to right.', alg: "F R U R' U' F'", pre: 'x2' },
+      { name: 'An L shape', grip: 'Yellow on top, the L at the back and left, like a clock at nine o\'clock.', alg: "f R U R' U' f'", pre: 'x2' },
+      { name: 'Only the yellow center (a dot)', grip: 'Yellow on top. The line moves turn a dot into an L at the back left, so the L moves follow straight on.', alg: "F R U R' U' F' f R U R' U' f'", pre: 'x2' },
+    ] },
+    6: { cases: [
+      { name: 'Two matching edges next to each other', grip: 'Yellow on top, the two matching edges at the back and right.', alg: "R U R' U R U2 R' U", pre: 'x2' },
+      { name: 'Two matching edges opposite each other', grip: 'Yellow on top, the matching edges at the front and back. Do the moves (here without the last U), turn the whole cube so two matching edges are at the back and right, then do the moves again.', alg: "R U R' U R U2 R' y' R U R' U R U2 R' U", pre: 'x2' },
+    ] },
+    7: { cases: [
+      { name: 'One corner home', grip: 'Yellow on top, the home corner at the top front right. Repeat until all four are home.', alg: "U R U' L' U R' U' L", pre: 'x2' },
+      { name: 'One corner home, the other way round', grip: 'Yellow on top, the home corner at the top front right. Here it takes two goes.', alg: "U R U' L' U R' U' L U R U' L' U R' U' L", pre: 'x2' },
+    ] },
+    8: { cases: [
+      { name: 'Two corners twisted', grip: 'Yellow on top, a twisted corner at the top front right. Never turn the whole cube: only U brings the next corner round.', alg: "R' D' R D R' D' R D U R' D' R D R' D' R D R' D' R D R' D' R D U'", pre: 'x2' },
+    ] },
+    9: { body: [
+      'That\'s the whole beginner\'s method: white cross, white corners, turn it over, middle layer, yellow cross, yellow edges, yellow corners, then twist them.',
+      'Mix your cube up with lots of random turns and work through the steps. Come back to each step whenever you need a reminder. Most people get their first solve in under an hour.',
+    ] },
+  };
+  const lessonHands = { on: false };
+  try { lessonHands.on = localStorage.getItem('deskcube-hands') === '1'; } catch (e) {}
+  const handsOn = () => lessonHands.on && cube.n === 3;
+  const handsStep = i => (handsOn() && HANDS[i]) || null;
+  const invertMove = m => m.endsWith("'") ? m.slice(0, -1) : m.endsWith('2') ? m : m + "'";
+  function makeCase(c, fr) {
+    const mv = l => ({ label: l, ...decode(l, fr) }), list = c.alg.split(' ');
+    const moves = list.map(mv);
+    const setup = (c.pre ? c.pre.split(' ').map(mv) : []).concat(list.slice().reverse().map(invertMove).map(mv));
+    return { setup, isCase: true, parts: [{ frame: null, moves }], flat: moves.map(m => ({ ...m, part: 0 })) };
+  }
+
   // The 2×2, 4×4 and 5×5 lessons. Their `gen` steps build examples with the any-size model further down
   // (the hint solver behind the 3×3 lesson only knows the 3×3).
   const LESSON2 = [
@@ -2743,7 +2836,7 @@
 
   // Each size remembers its own step.
   const stepKey = () => cube.n === 3 ? 'deskcube-step' : 'deskcube-step-' + cube.n;
-  const lesson = { step: 0, ex: null, pos: 0, ready: false, autoplay: false };
+  const lesson = { step: 0, ex: null, pos: 0, ready: false, autoplay: false, caseIdx: 0 };
   function loadLessonStep() {
     lesson.step = 0;
     try { lesson.step = Math.min(steps().length - 1, Math.max(0, +localStorage.getItem(stepKey()) || 0)); } catch (e) {}
@@ -2755,26 +2848,65 @@
   function setLessonStatus(text, win) { $('lessonStatus').textContent = text; $('lessonStatus').classList.toggle('win', !!win); }
 
   function renderLesson() {
-    const s = steps()[lesson.step], ex = lesson.ex, has = hasExample(s);
+    const s = steps()[lesson.step], ex = lesson.ex, has = hasExample(s), hs = handsStep(lesson.step), cases = hs && hs.cases;
+    $('lhScreen').setAttribute('aria-checked', !lessonHands.on);
+    $('lhHands').setAttribute('aria-checked', lessonHands.on);
     $('lessonCount').textContent = `Step ${lesson.step + 1} of ${steps().length}`;
     $('lessonJump').value = lesson.step;
     [...$('lessonProgress').children].forEach((el, i) => el.classList.toggle('on', i <= lesson.step));
     $('lessonTitle').textContent = s.title;
-    $('lessonBody').innerHTML = s.body.map(p => `<p>${p}</p>`).join('') + (s.stage !== undefined || s.gen ? `<p class="lesson-note">${EXAMPLE_NOTE}</p>` : '');
+    const body = (hs && hs.body) || s.body;
+    $('lessonBody').innerHTML = body.map(p => p.startsWith('<ul') ? p : `<p>${p}</p>`).join('')
+      + (cases ? `<p class="lesson-note">${HANDS_NOTE}</p>` : s.stage !== undefined || s.gen ? `<p class="lesson-note">${EXAMPLE_NOTE}</p>` : '');
+    $('lessonAlgTitle').textContent = cases ? 'Cases' : 'Worked example';
+    $('exampleBtn').hidden = !!cases;
     $('lessonAlgWrap').hidden = !has;
     $('lessonActions').hidden = !has;
-    $('tryBtn').hidden = has;
+    $('tryBtn').hidden = has || handsOn();
     $('exampleBtn').textContent = ex ? 'New example' : 'Set up example';
     const box = $('lessonAlg');
     box.innerHTML = '';
-    if (has && !ex) {
+    if (cases) {
+      cases.forEach((c, i) => {
+        const on = !!ex && ex.isCase && lesson.caseIdx === i;
+        const card = document.createElement('div');
+        card.className = 'hint-phase case' + (on ? ' on' : '');
+        const head = document.createElement('div');
+        head.className = 'case-head';
+        const cap = document.createElement('div');
+        cap.className = 'part-cap';
+        cap.textContent = c.name;
+        const show = document.createElement('button');
+        show.type = 'button';
+        show.className = 'case-show';
+        show.textContent = 'Show me';
+        // Set the case up, give a moment to see how it looks, then play it.
+        show.addEventListener('click', () => {
+          if (anim || queue.length) return;
+          lesson.caseIdx = i;
+          if (!setUpExample(false)) return;
+          const ex = lesson.ex;
+          setLessonStatus('This is how the case looks. Playing the moves…');
+          setTimeout(() => { if (lesson.ex === ex && lesson.pos === 0) playLesson(true); }, 1000);
+        });
+        head.append(cap, show);
+        const grip = document.createElement('div');
+        grip.className = 'v-cap';
+        grip.textContent = c.grip;
+        const alg = document.createElement('div');
+        alg.className = 'alg';
+        for (const m of c.alg.split(' ')) { const chip = document.createElement('span'); chip.textContent = m; alg.appendChild(chip); }
+        card.append(head, grip, alg);
+        box.appendChild(card);
+      });
+    } else if (has && !ex) {
       const p = document.createElement('p');
       p.className = 'lesson-empty';
       p.textContent = 'Press Set up example (or Play) to put a cube at the start of this step.';
       box.appendChild(p);
     }
-    if (ex) renderParts(box, ex.parts);
-    box.querySelectorAll('.alg span').forEach((chip, i) => {
+    if (ex && !cases) renderParts(box, ex.parts);
+    box.querySelectorAll(cases ? '.case.on .alg span' : '.alg span').forEach((chip, i) => {
       chip.className = lesson.ready && i < lesson.pos ? 'done' : lesson.ready && i === lesson.pos ? 'next' : '';
     });
     $('prevStep').disabled = lesson.step === 0;
@@ -2872,6 +3004,8 @@
   }
 
   function makeExample(s, fr) {
+    const hs = handsStep(steps().indexOf(s));
+    if (hs && hs.cases) return makeCase(hs.cases[lesson.caseIdx] || hs.cases[0], fr);
     const demoMoves = () => s.demo.split(' ').map(l => ({ label: l, ...decode(l, fr) }));
     const finish = (setup, parts) => ({ setup, parts, flat: parts.flatMap((p, pi) => p.moves.map(m => ({ ...m, part: pi }))) });
     if (s.gen) {
@@ -2939,7 +3073,7 @@
     for (const m of ex.setup) turnNow(m);
     if (ex.parts[0].frame) flyToFrame(ex.parts[0].frame);
     setStatus('Lesson example on the cube.');
-    setLessonStatus(autoplay ? 'Playing the moves…' : 'Example ready. Press Play, or Next move to go one turn at a time.');
+    setLessonStatus(autoplay ? 'Playing the moves…' : ex.isCase ? 'Case ready. Press Play, or Next move to go one turn at a time.' : 'Example ready. Press Play, or Next move to go one turn at a time.');
     renderLesson();
     renderPanel();
     renderStages();
@@ -2963,6 +3097,7 @@
 
   function goToStep(i) {
     lesson.step = Math.max(0, Math.min(steps().length - 1, i));
+    lesson.caseIdx = 0;
     lesson.ex = null;
     lesson.ready = false;
     lesson.pos = 0;
@@ -3005,6 +3140,16 @@
   $('prevStep').addEventListener('click', () => goToStep(lesson.step - 1));
   $('nextStep').addEventListener('click', () => goToStep(lesson.step + 1));
   $('exampleBtn').addEventListener('click', () => setUpExample(false));
+  function setHands(on) {
+    if (anim || queue.length) return;
+    lessonHands.on = on;
+    try { localStorage.setItem('deskcube-hands', on ? '1' : '0'); } catch (e) {}
+    lesson.ex = null; lesson.ready = false; lesson.pos = 0; lesson.caseIdx = 0;
+    setLessonStatus('');
+    renderLesson();
+  }
+  $('lhScreen').addEventListener('click', () => setHands(false));
+  $('lhHands').addEventListener('click', () => setHands(true));
   $('playBtn').addEventListener('click', () => playLesson(true));
   $('nextMoveBtn').addEventListener('click', () => playLesson(false));
   $('tryBtn').addEventListener('click', () => { showTab('practice'); scramble(); });
